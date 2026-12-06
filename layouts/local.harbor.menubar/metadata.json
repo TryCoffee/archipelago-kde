@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LayoutTemplate",
+    "KPlugin": {
+        "Authors": [{"Name": "TryCoffee"}],
+        "Description": "macOS-style top bar: launcher, global menu, system tray, clock",
+        "Id": "local.harbor.menubar",
+        "License": "CC0-1.0",
+        "Name": "Harbor top bar"
+    },
+    "X-Plasma-ContainmentCategories": ["panel"],
+    "X-Plasma-Shell": "plasmashell"
+}

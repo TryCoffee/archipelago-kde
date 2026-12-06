@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LayoutTemplate",
+    "KPlugin": {
+        "Authors": [{"Name": "TryCoffee"}],
+        "Description": "macOS-style dock: app grid, pinned and running apps, trash",
+        "Id": "local.harbor.dock",
+        "License": "CC0-1.0",
+        "Name": "Harbor dock"
+    },
+    "X-Plasma-ContainmentCategories": ["panel"],
+    "X-Plasma-Shell": "plasmashell"
+}

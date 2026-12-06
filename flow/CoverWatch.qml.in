@@ -1,0 +1,68 @@
+// @NAME@ Flow: is this screen covered by a maximized or fullscreen window?
+// Windows on the current desktop and activity whose geometry is on `screenGeometry`, minimised and
+// hidden ones excluded (TaskManager.TasksModel, the model Plasma's panels use for the same question).
+import QtQuick
+import org.kde.taskmanager as TaskManager
+
+Item {
+    id: watch
+
+    property rect screenGeometry
+    readonly property int windowCount: windows.count
+    property bool covered: false
+
+    function recheck() {
+        let big = false;
+        for (let i = 0; i < windows.count && !big; ++i) {
+            const idx = windows.index(i, 0);
+            big = windows.data(idx, TaskManager.AbstractTasksModel.IsMaximized) === true
+                || windows.data(idx, TaskManager.AbstractTasksModel.IsFullScreen) === true;
+        }
+        covered = big;
+    }
+
+    // Re-check once things have settled after any change (a game going fullscreen changes the window
+    // list several times in a millisecond; a check in the middle of that stuck on "running", 2026-12-04),
+    // and every few seconds anyway, so a missed signal can never leave the state wrong for long.
+    function schedule() {
+        settle.restart();
+    }
+
+    onScreenGeometryChanged: schedule()
+
+    Timer {
+        id: settle
+        interval: 250
+        onTriggered: watch.recheck()
+    }
+
+    Timer {
+        interval: 5000
+        running: true
+        repeat: true
+        onTriggered: watch.recheck()
+    }
+
+    TaskManager.ActivityInfo {
+        id: activityInfo
+    }
+
+    TaskManager.TasksModel {
+        id: windows
+        filterByCurrentVirtualDesktop: true
+        filterByActivity: true
+        activity: activityInfo.currentActivity
+        filterByScreen: true
+        screenGeometry: watch.screenGeometry
+        filterMinimized: true
+        filterHidden: true
+        groupMode: TaskManager.TasksModel.GroupDisabled
+
+        onCountChanged: watch.schedule()
+        onDataChanged: watch.schedule()
+        onRowsInserted: watch.schedule()
+        onRowsRemoved: watch.schedule()
+        onLayoutChanged: watch.schedule()
+        onModelReset: watch.schedule()
+    }
+}

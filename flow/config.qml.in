@@ -1,0 +1,27 @@
+// @NAME@ Flow: the wallpaper's page in "Configure Desktop and Wallpaper".
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Kirigami.FormLayout {
+    id: root
+    twinFormLayouts: parentLayout
+
+    property alias formLayout: root
+    property alias cfg_Animate: animate.checked
+
+    QQC2.CheckBox {
+        id: animate
+        Kirigami.FormData.label: "Motion:"
+        text: "Animate (flowing waves, drifting ink, breathing glow)"
+    }
+
+    QQC2.Label {
+        Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+        wrapMode: Text.WordWrap
+        font: Kirigami.Theme.smallFont
+        opacity: 0.7
+        text: "Applies to every screen. Off: the scene stands still and uses no GPU or CPU. On, it still pauses by itself while a maximized or fullscreen window covers a screen. Also in the desktop's right-click menu."
+    }
+}

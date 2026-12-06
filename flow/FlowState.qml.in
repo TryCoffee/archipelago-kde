@@ -1,0 +1,9 @@
+// @NAME@ Flow: state shared by every @NAME@ Flow wallpaper in plasmashell (one QML engine there),
+// so the animation switch works for all screens at once. Seeded from the first wallpaper's saved setting.
+pragma Singleton
+import QtQuick
+
+QtObject {
+    property bool animate: true
+    property bool seeded: false
+}

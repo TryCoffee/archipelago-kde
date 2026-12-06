@@ -1,0 +1,3 @@
+FlowScene 1.0 FlowScene.qml
+CoverWatch 1.0 CoverWatch.qml
+singleton FlowState 1.0 FlowState.qml

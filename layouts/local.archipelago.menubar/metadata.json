@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LayoutTemplate",
+    "KPlugin": {
+        "Authors": [{"Name": "TryCoffee"}],
+        "Description": "macOS-style top bar with an Arch touch: Arch menu, global menu, CPU/RAM readout, tray, monospace clock",
+        "Id": "local.archipelago.menubar",
+        "License": "CC0-1.0",
+        "Name": "Archipelago top bar"
+    },
+    "X-Plasma-ContainmentCategories": ["panel"],
+    "X-Plasma-Shell": "plasmashell"
+}
