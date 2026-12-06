@@ -9,6 +9,7 @@ scheme's colours (KWin and plasmashell cannot render offscreen).
 """
 import json
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtSvg import QSvgRenderer
@@ -178,9 +179,16 @@ win.setCentralWidget(split)
 win.statusBar().showMessage("10 items (2 folders, 8 files)  ·  120 GB free")
 
 MAC = t.get("layout") == "mac"
+# The top bar as the theme really ships it (layouts/local.<id>.menubar, the bar apply-mac.sh
+# loads): a global menu only if that layout has the applet. Otherwise menus stay in the window.
+BAR_LAYOUT = Path(__file__).parent / "layouts" / f"local.{t['id'].lower()}.menubar" / "contents" / "layout.js"
+assert not MAC or BAR_LAYOUT.is_file(), f"no top-bar layout {BAR_LAYOUT}"
+GLOBAL_MENU = MAC and "org.kde.plasma.appmenu" in BAR_LAYOUT.read_text()
 WIN_W, WIN_H, TITLE_H = (1240, 700, 30) if MAC else (1380, 790, 34)
-if MAC:
+if GLOBAL_MENU:
     mb.hide()          # the global menu in the top bar shows it
+elif MAC:
+    WIN_H += mb.sizeHint().height()  # the window's own menu bar: the content keeps its height
 win.resize(WIN_W, WIN_H - TITLE_H)
 win.show()
 app.processEvents()
@@ -333,7 +341,8 @@ def compose_default():
         p.drawEllipse(QPointF(sx, H - ph - margin - 60), 12, 12)
 
 def compose_mac():
-    """Harbor: the real wallpaper, a top bar with the global menu, traffic lights, a dock."""
+    """Harbor and Archipelago: the real wallpaper, a top bar (with the global menu only where
+    the theme's real bar has one), the title-bar buttons, a dock."""
     wp = QPixmap(t["wallpaper_image"]).scaled(W, H, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
     p.drawPixmap(-(wp.width() - W) // 2, -(wp.height() - H) // 2, wp)
 
@@ -343,17 +352,19 @@ def compose_mac():
     p.fillRect(QRect(0, bar_h - 1, W, 1), QColor(255, 255, 255, 22))
     QIcon(str(__import__("pathlib").Path(__file__).parent / f"assets/{t.get('menu_icon', 'harbormenulogo-symbolic')}.svg")).paint(
         p, QRect(16, (bar_h - 16) // 2, 16, 16))
-    f = QFont(app.font())
-    f.setBold(True)
-    p.setFont(f)
     p.setPen(QColor(t["fg"]))
-    x = 48
-    p.drawText(QRectF(x, 0, 200, bar_h), Qt.AlignVCenter | Qt.AlignLeft, "Dolphin")
-    x += p.fontMetrics().horizontalAdvance("Dolphin") + 22
+    if GLOBAL_MENU:                     # the active app's name and menus, as the appmenu applet shows them
+        f = QFont(app.font())
+        f.setBold(True)
+        p.setFont(f)
+        x = 48
+        p.drawText(QRectF(x, 0, 200, bar_h), Qt.AlignVCenter | Qt.AlignLeft, "Dolphin")
+        x += p.fontMetrics().horizontalAdvance("Dolphin") + 22
+        p.setFont(app.font())
+        for m in ("File", "Edit", "View", "Go", "Tools", "Settings", "Help"):
+            p.drawText(QRectF(x, 0, 200, bar_h), Qt.AlignVCenter | Qt.AlignLeft, m)
+            x += p.fontMetrics().horizontalAdvance(m) + 20
     p.setFont(app.font())
-    for m in ("File", "Edit", "View", "Go", "Tools", "Settings", "Help"):
-        p.drawText(QRectF(x, 0, 200, bar_h), Qt.AlignVCenter | Qt.AlignLeft, m)
-        x += p.fontMetrics().horizontalAdvance(m) + 20
     clock = "Fri 4 Dec  18:30"          # the top bar clock (date beside the time)
     if t.get("topbar_stats"):
         mono = QFont("JetBrains Mono", 10)
