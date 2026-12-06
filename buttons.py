@@ -2,6 +2,7 @@
 """Window-button SVGs for an aurorae decoration, in "Arch" styles.
 
   write_buttons(dest_dir, style, palette)    style: orbs | lines | peaks
+  ./buttons.py --sheet OUT.png [THEME_ID]    comparison image of all styles (README picture)
 
 Aurorae renders each button state by element id (active-center, hover-center, pressed-center,
 inactive-center, hover-inactive-center, deactivated-center, deactivated-inactive-center), scaled
@@ -121,3 +122,62 @@ def palette_from_theme(t):
         "slate": t.get("button_slate", "#3b4452"), "slate_light": t.get("button_slate_light", "#56627a"),
         "grey": t.get("button_grey", "#3a3f47"), "grey_dark": t.get("button_grey_dark", "#2a2e35"),
     }
+
+
+def sheet(out, theme_id="Archipelago"):
+    """Comparison image of all styles for one theme: active, close-hovered and inactive title bars."""
+    import os
+    import sys
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QByteArray, QRectF, Qt
+    from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
+    from PySide6.QtSvg import QSvgRenderer
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from themes import THEMES
+
+    t = next(x for x in THEMES if x["id"] == theme_id)
+    pal = palette_from_theme(t)
+    app = QGuiApplication.instance() or QGuiApplication([])  # noqa: F841 (needed for fonts)
+    W, pad, head, row_h, gap, btn = 640, 24, 44, 44, 8, 24
+    rows = [({"minimize": "active", "maximize": "active", "close": "active"}, t["fg"]),
+            ({"minimize": "active", "maximize": "active", "close": "hover"}, t["fg"]),
+            ({"minimize": "inactive", "maximize": "inactive", "close": "inactive"}, t["fg_dim"])]
+    H = pad + len(STYLES) * (head + len(rows) * (row_h + gap)) + pad - gap
+    img = QImage(W, H, QImage.Format_ARGB32_Premultiplied)
+    img.fill(QColor(t["view"]))
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    y = pad
+    for style in STYLES:
+        f = QFont()
+        f.setPointSize(15)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor(t["fg"]))
+        p.drawText(QRectF(pad, y, W - 2 * pad, head), Qt.AlignVCenter | Qt.AlignLeft, style)
+        y += head
+        svgs = {k: QSvgRenderer(QByteArray(button_svg(k, style, pal).encode()))
+                for k in ("minimize", "maximize", "close")}
+        for states, fg in rows:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(t["header"]))
+            p.drawRoundedRect(QRectF(pad, y, W - 2 * pad, row_h), 8, 8)
+            f.setPointSize(12)
+            p.setFont(f)
+            p.setPen(QColor(fg))
+            p.drawText(QRectF(pad, y, W - 2 * pad, row_h), Qt.AlignCenter, "archipelago-kde — Dolphin")
+            x = W - pad - 16 - 3 * btn - 2 * 12
+            for kind in ("minimize", "maximize", "close"):
+                svgs[kind].render(p, f"{states[kind]}-center", QRectF(x, y + (row_h - btn) / 2, btn, btn))
+                x += btn + 12
+            y += row_h + gap
+    p.end()
+    img.save(str(out))
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "--sheet":
+        sheet(sys.argv[2], *sys.argv[3:4])
+    else:
+        sys.exit("usage: buttons.py --sheet OUT.png [THEME_ID]   (default: Archipelago)")

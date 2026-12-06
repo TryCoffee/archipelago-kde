@@ -109,7 +109,8 @@ Preview without Plasma: `qml build/flow-preview/local.archipelago.flow.qml -- --
 - `themes.py`: the palettes, the only file to edit for colours.
 - `build.py`: writes `.colors` schemes, the `local.<name>.desktop` global themes and Ghostty themes,
   recolours the decorations, runs the contrast checks and the previews.
-- `buttons.py`: window button artwork for the recoloured decoration.
+- `buttons.py`: window button artwork for the recoloured decoration; `./buttons.py --sheet OUT.png`
+  renders the style comparison above.
 - `wallpaper.py`: the still wallpapers. `flow.py` + `flow/`: the animated wallpaper plugin.
 - `preview.py`: offscreen previews with the real Darkly style and the scheme loaded as KDE apps load it.
 - `layouts/`: the top bars and Harbor's dock (Plasma layout templates).
