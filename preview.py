@@ -8,6 +8,7 @@ the way KDE apps load it. The title bar, desktop and panel are drawn mock-ups in
 scheme's colours (KWin and plasmashell cannot render offscreen).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -184,6 +185,25 @@ MAC = t.get("layout") == "mac"
 BAR_LAYOUT = Path(__file__).parent / "layouts" / f"local.{t['id'].lower()}.menubar" / "contents" / "layout.js"
 assert not MAC or BAR_LAYOUT.is_file(), f"no top-bar layout {BAR_LAYOUT}"
 GLOBAL_MENU = MAC and "org.kde.plasma.appmenu" in BAR_LAYOUT.read_text()
+
+
+def read_bar(path):
+    """The config the layout script writes for each named widget ("var x = panel.addWidget(...)"):
+    {plugin: {group: {key: value}}}. The bars use each plugin once."""
+    src = path.read_text()
+    plugin = {m[1]: m[2] for m in re.finditer(r'var (\w+) = panel\.addWidget\("([\w.]+)"\)', src)}
+    group, widgets = {}, {}
+    for line in src.splitlines():
+        if m := re.match(r'\s*(\w+)\.currentConfigGroup = \["(\w+)"\];', line):
+            group[m[1]] = m[2]
+        elif (m := re.match(r'\s*(\w+)\.writeConfig\("([^"]+)", (.+?)\);', line)) and m[1] in plugin:
+            raw = m[3].strip()
+            value = raw[1:-1] if raw.startswith("'") else json.loads(raw)
+            widgets.setdefault(plugin[m[1]], {}).setdefault(group.get(m[1], "General"), {})[m[2]] = value
+    return widgets
+
+
+BAR = read_bar(BAR_LAYOUT) if MAC else {}
 WIN_W, WIN_H, TITLE_H = (1240, 700, 30) if MAC else (1380, 790, 34)
 if GLOBAL_MENU:
     mb.hide()          # the global menu in the top bar shows it
@@ -365,25 +385,45 @@ def compose_mac():
             p.drawText(QRectF(x, 0, 200, bar_h), Qt.AlignVCenter | Qt.AlignLeft, m)
             x += p.fontMetrics().horizontalAdvance(m) + 20
     p.setFont(app.font())
-    clock = "Fri 4 Dec  18:30"          # the top bar clock (date beside the time)
-    if t.get("topbar_stats"):
-        mono = QFont("JetBrains Mono", 10)
-        p.setFont(mono)
+    # the clock (date beside the time), in the font its layout sets, if it sets one
+    clock_cfg = BAR.get("org.kde.plasma.digitalclock", {}).get("Appearance", {})
+    if clock_cfg.get("autoFontAndSize") is False and clock_cfg.get("fontFamily"):
+        p.setFont(QFont(clock_cfg["fontFamily"], int(clock_cfg.get("fontSize", 10))))
+    clock = "Fri 4 Dec  18:30"
     cw = p.fontMetrics().horizontalAdvance(clock)
     p.drawText(QRectF(W - 16 - cw, 0, cw, bar_h), Qt.AlignVCenter | Qt.AlignRight, clock)
+    p.setFont(app.font())
     sx = W - 16 - cw - 18
-    tray_w = 4 * 28
-    if t.get("topbar_stats"):          # the CPU/RAM readout sits left of the tray
-        stats = "CPU 7%  RAM 38%  GPU 23%  40 °C"
-        sw = p.fontMetrics().horizontalAdvance(stats)
-        p.setPen(QColor(t["fg_dim"]))
-        p.drawText(QRectF(sx - tray_w - 14 - sw, 0, sw, bar_h), Qt.AlignVCenter | Qt.AlignLeft, stats)
+    tray = (("audio-volume-high-symbolic", "audio-volume-high"),
+            ("network-wired-symbolic", "network-wired"),
+            ("bluetooth-active-symbolic", "bluetooth-active"),
+            ("notifications-symbolic", "notifications"))
+    stats = BAR.get("org.kde.plasma.systemmonitor")
+    if stats:
+        # System Monitor's text-only face, as it lays itself out on a live bar (measured 1:1): per
+        # sensor a 4x16 marker in the sensor's colour (none at alpha 0), the label 10 px from the
+        # item's start, a percentage right-aligned in a 52 px column (in the same font: the face
+        # reserves more than "100.0%" needs), other values just after the label; 11 px between items;
+        # 21 px to the first tray icon. Sample values, English formatting.
+        sample = {"cpu/all/usage": "7.4%", "memory/physical/usedPercent": "38.2%", "usage": "23%",
+                  "temperature": "40 °C"}
+        fm = p.fontMetrics()
+        items = []
+        for sid in json.loads(stats["Sensors"]["highPrioritySensorIds"]):
+            value = sample.get(sid) or sample[sid.rsplit("/", 1)[-1]]
+            label = stats.get("SensorLabels", {}).get(sid, sid)
+            rgba = [int(c) for c in stats.get("SensorColors", {}).get(sid, "255,255,255").split(",")]
+            col_w = 52 if value.endswith("%") else 3 + fm.horizontalAdvance(value)
+            items.append((label, value, rgba, 10 + fm.horizontalAdvance(label) + col_w, col_w))
+        x = sx - 16 - (len(tray) - 1) * 28 - 21 - sum(i[3] for i in items) - 11 * (len(items) - 1)
         p.setPen(QColor(t["fg"]))
-        p.setFont(app.font())
-    for names in (("audio-volume-high-symbolic", "audio-volume-high"),
-                  ("network-wired-symbolic", "network-wired"),
-                  ("bluetooth-active-symbolic", "bluetooth-active"),
-                  ("notifications-symbolic", "notifications")):
+        for label, value, rgba, w, col_w in items:
+            if len(rgba) < 4 or rgba[3] > 0:
+                p.fillRect(QRectF(x, (bar_h - 16) / 2, 4, 16), QColor(*rgba))
+            p.drawText(QRectF(x + 10, 0, w - 10 - col_w, bar_h), Qt.AlignVCenter | Qt.AlignLeft, label)
+            p.drawText(QRectF(x + w - col_w, 0, col_w, bar_h), Qt.AlignVCenter | Qt.AlignRight, value)
+            x += w + 11
+    for names in tray:
         icon(*names).paint(p, QRect(sx - 16, (bar_h - 16) // 2, 16, 16))
         sx -= 28
 
